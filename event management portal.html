@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Management Portal</title>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #f4f7f6; color: #333; }
+        header { background: #0077cc; color: white; padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; }
+        .container { width: 95%; max-width: 1000px; margin: 30px auto; }
+        .hidden { display: none; }
+
+        .auth-card, .form-section { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 25px; }
+        label { font-size: 0.9rem; font-weight: bold; color: #555; display: block; margin-top: 10px; }
+        input, select { width: 100%; padding: 12px; margin: 5px 0 15px 0; border: 1px solid #ddd; border-radius: 6px; }
+        button { padding: 12px 20px; background: #0077cc; color: white; border: none; cursor: pointer; border-radius: 6px; font-weight: bold; width: 100%; margin-top: 10px;}
+        
+        .event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-top: 5px solid #0077cc; position: relative; }
+        .event-type { background: #e1effe; color: #0077cc; font-size: 0.7rem; padding: 3px 8px; border-radius: 10px; float: right; }
+        .delete-btn { background: #dc3545; margin-top: 15px; }
+        .loc-box { background: #f9f9f9; padding: 10px; border-radius: 6px; margin-top: 10px; border-left: 3px solid #0077cc; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Event Portal</h1>
+    <div id="userInfo" class="hidden">
+        <span id="welcomeMsg"></span>
+        <button onclick="logout()" style="width: auto; padding: 5px 15px; background: #ff4444; margin-left:10px;">Logout</button>
+    </div>
+</header>
+
+<div class="container">
+    <!-- Auth Section -->
+    <div id="authSection">
+        <div id="loginForm" class="auth-card">
+            <h2>Login</h2>
+            <input type="text" id="loginUser" placeholder="Username">
+            <input type="password" id="loginPass" placeholder="Password">
+            <button onclick="login()">Login</button>
+            <p onclick="toggleAuth()" style="text-align:center; cursor:pointer; margin-top:10px; color:#0077cc;">New? Create account</p>
+        </div>
+        <div id="registerForm" class="auth-card hidden">
+            <h2>Register</h2>
+            <input type="text" id="regUser" placeholder="Username">
+            <input type="password" id="regPass" placeholder="Password">
+            <button onclick="register()">Register</button>
+            <p onclick="toggleAuth()" style="text-align:center; cursor:pointer; margin-top:10px; color:#0077cc;">Back to Login</p>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden">
+        <div class="form-section">
+            <h2>Create New Event</h2>
+            
+            <label>Customer Details</label>
+            <input type="text" id="custName" placeholder="Customer Name">
+            <input type="tel" id="custPhone" placeholder="Phone Number">
+            
+            <label>Event Details</label>
+            <select id="eventType">
+                <option value="Birthday">Birthday</option>
+                <option value="Marriage">Marriage</option>
+                <option value="Wedding Anniversary">Wedding Anniversary</option>
+                <option value="Mature Function">Mature Function</option>
+            </select>
+            <input type="date" id="eventDate">
+            
+            <label>Location (State & Village)</label>
+            <select id="stateInput">
+                <option value="">-- Select State --</option>
+                <option value="Andhra Pradesh">Andhra Pradesh</option>
+                <option value="Bihar">Bihar</option>
+                <option value="Gujarat">Gujarat</option>
+                <option value="Karnataka">Karnataka</option>
+                <option value="Maharashtra">Maharashtra</option>
+                <option value="Punjab">Punjab</option>
+                <option value="Rajasthan">Rajasthan</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
+                <option value="Telangana">Telangana</option>
+                <option value="Uttar Pradesh">Uttar Pradesh</option>
+                <option value="West Bengal">West Bengal</option>
+            </select>
+            <input type="text" id="villageInput" placeholder="Enter Village / City Name">
+            
+            <button onclick="addEvent()" style="background: #28a745;">Save Event</button>
+        </div>
+
+        <div id="eventList" class="event-grid"></div>
+    </div>
+</div>
+
+<script>
+    let events = JSON.parse(localStorage.getItem('events')) || [];
+    let users = JSON.parse(localStorage.getItem('users')) || [];
+    let currentUser = sessionStorage.getItem('currentUser');
+
+    function addEvent() {
+        const name = document.getElementById("custName").value;
+        const state = document.getElementById("stateInput").value;
+        const village = document.getElementById("villageInput").value;
+
+        if (!name || !state || !village) {
+            return alert("Please fill Name, State, and Village!");
+        }
+
+        const event = {
+            custName: name,
+            custPhone: document.getElementById("custPhone").value,
+            type: document.getElementById("eventType").value,
+            date: document.getElementById("eventDate").value,
+            state: state,
+            village: village,
+            owner: currentUser
+        };
+
+        events.push(event);
+        localStorage.setItem('events', JSON.stringify(events));
+        
+        document.getElementById("custName").value = "";
+        document.getElementById("custPhone").value = "";
+        document.getElementById("eventDate").value = "";
+        document.getElementById("villageInput").value = "";
+        
+        displayEvents();
+        alert("Event Saved Successfully!");
+    }
+
+    function displayEvents() {
+        const list = document.getElementById("eventList");
+        list.innerHTML = "";
+        
+        const userEvents = events.filter(e => e.owner === currentUser);
+
+        userEvents.forEach((ev, index) => {
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `
+                <span class="event-type">${ev.type}</span>
+                <h3>${ev.custName}</h3>
+                <p>📞 ${ev.custPhone}</p>
+                <p>📅 ${ev.date}</p>
+                <div class="loc-box">
+                    <strong>📍 Location:</strong><br>
+                    ${ev.village}, ${ev.state}
+                </div>
+                <button class="delete-btn" onclick="deleteEvent(${index})">Delete</button>
+            `;
+            list.appendChild(card);
+        });
+    }
+
+    function deleteEvent(idx) {
+        const userEvents = events.filter(e => e.owner === currentUser);
+        const eventToDelete = userEvents[idx];
+        const realIndex = events.indexOf(eventToDelete);
+
+        if(confirm("Delete this event?")) {
+            events.splice(realIndex, 1);
+            localStorage.setItem('events', JSON.stringify(events));
+            displayEvents();
+        }
+    }
+
+    function login() {
+        const u = document.getElementById("loginUser").value;
+        const p = document.getElementById("loginPass").value;
+        const user = users.find(x => x.user === u && x.pass === p);
+        if (user) {
+            currentUser = u;
+            sessionStorage.setItem('currentUser', u);
+            showDashboard();
+        } else alert("Invalid Login");
+    }
+
+    function register() {
+        const u = document.getElementById("regUser").value;
+        const p = document.getElementById("regPass").value;
+        if (!u || !p) return alert("Fields cannot be empty");
+        if (users.find(x => x.user === u)) return alert("User exists");
+        users.push({ user: u, pass: p });
+        localStorage.setItem('users', JSON.stringify(users));
+        alert("Registered! Login now.");
+        toggleAuth();
+    }
+
+    function toggleAuth() {
+        document.getElementById("loginForm").classList.toggle("hidden");
+        document.getElementById("registerForm").classList.toggle("hidden");
+    }
+
+    function logout() {
+        sessionStorage.removeItem('currentUser');
+        location.reload();
+    }
+
+    function showDashboard() {
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("dashboard").classList.remove("hidden");
+        document.getElementById("userInfo").classList.remove("hidden");
+        document.getElementById("welcomeMsg").innerText = `Hello, ${currentUser}`;
+        displayEvents();
+    }
+
+    window.onload = () => {
+        if (currentUser) showDashboard();
+    };
+</script>
+
+</body>
+</html>
